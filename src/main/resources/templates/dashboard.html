@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div class="layout">
+    <div class="sidebar">
+        <h2>Superstore IMS</h2>
+        <a class="active" th:href="@{/dashboard}">Dashboard</a>
+        <a th:href="@{/products}">Products</a>
+        <a th:href="@{/suppliers}">Suppliers</a>
+        <a th:href="@{/sales}">Sales</a>
+        <a th:href="@{/purchases}">Purchases</a>
+        <a th:href="@{/reports}">Reports</a>
+        <form method="post" th:action="@{/auth/logout}">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+            <button class="secondary" type="submit">Logout</button>
+        </form>
+    </div>
+    <main class="content">
+        <section class="panel hero">
+            <div class="topbar">
+                <div>
+                    <h1>Store Operations Dashboard</h1>
+                    <p>Track sell-through, aisle readiness, and replenishment risk across your supermarket floor.</p>
+                    <div class="pill-row">
+                        <span class="pill">Supermarket Mode</span>
+                        <span class="pill" th:text="'Urgent restocks: ' + ${summary.urgentRestockItems}">Urgent restocks</span>
+                        <span class="pill" th:text="'Suppliers active: ' + ${summary.totalSuppliers}">Suppliers</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <div class="topbar" style="margin-top: 24px;">
+            <div>
+                <h1>Dashboard</h1>
+                <p>Overview of sales, stock, inventory exposure, and replenishment activity.</p>
+            </div>
+        </div>
+        <div class="card-grid">
+            <div class="card"><h3>Total SKUs</h3><p class="metric" th:text="${summary.totalProducts}">0</p><p class="subtext">Active supermarket catalogue</p></div>
+            <div class="card"><h3>Low Stock Items</h3><p class="metric" th:text="${summary.lowStockItems}">0</p><p class="subtext">Below store threshold</p></div>
+            <div class="card"><h3>Urgent Restocks</h3><p class="metric" th:text="${summary.urgentRestockItems}">0</p><p class="subtext">Aisles at immediate risk</p></div>
+            <div class="card"><h3>Today's Sales</h3><p class="metric" th:text="${summary.todaySales}">0</p><p class="subtext">Current day turnover</p></div>
+            <div class="card"><h3>Inventory Value</h3><p class="metric" th:text="${summary.inventoryValue}">0</p><p class="subtext">Stock at cost</p></div>
+            <div class="card"><h3>Projected Revenue</h3><p class="metric" th:text="${summary.projectedRevenue}">0</p><p class="subtext">If all on-hand stock sells</p></div>
+        </div>
+        <div class="split-layout">
+            <section class="panel">
+                <h3>Urgent Restock Queue</h3>
+                <table class="table table-compact">
+                    <thead><tr><th>SKU</th><th>Product</th><th>Aisle</th><th>Qty</th><th>Action</th></tr></thead>
+                    <tbody>
+                    <tr th:each="product : ${urgentRestockProducts}">
+                        <td th:text="${product.sku}">SKU</td>
+                        <td th:text="${product.name}">Product</td>
+                        <td th:text="${product.aisle}">A1</td>
+                        <td th:text="${product.quantity}">0</td>
+                        <td><span class="badge critical" th:text="'Reorder ' + ${product.reorderQuantity} + ' ' + ${product.unit}">Reorder</span></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </section>
+            <section class="panel">
+                <h3>Weekly Trade Snapshot</h3>
+                <div class="inventory-grid">
+                    <div class="mini-stat"><span class="muted">Weekly Sales</span><strong th:text="${summary.weeklySales}">0</strong></div>
+                    <div class="mini-stat"><span class="muted">Monthly Sales</span><strong th:text="${summary.monthlySales}">0</strong></div>
+                    <div class="mini-stat"><span class="muted">Suppliers</span><strong th:text="${summary.totalSuppliers}">0</strong></div>
+                    <div class="mini-stat"><span class="muted">Restock Pressure</span><strong th:text="${summary.lowStockItems} + ' items'">0</strong></div>
+                </div>
+                <h3 style="margin-top: 18px;">Low Stock Watchlist</h3>
+                <table class="table table-compact">
+                    <thead><tr><th>Product</th><th>Brand</th><th>Threshold</th><th>Status</th></tr></thead>
+                    <tbody>
+                    <tr th:each="product : ${lowStockProducts}">
+                        <td th:text="${product.name}">Product</td>
+                        <td th:text="${product.brand}">Brand</td>
+                        <td th:text="${product.lowStockThreshold}">0</td>
+                        <td><span class="badge">Monitor</span></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </section>
+        </div>
+        <div class="card-grid" style="margin-top: 24px;">
+            <section class="panel">
+                <h3>Recent Stock History</h3>
+                <table class="table">
+                    <thead><tr><th>Product</th><th>Type</th><th>Change</th><th>After</th><th>Reference</th></tr></thead>
+                    <tbody>
+                    <tr th:each="entry : ${stockHistory}">
+                        <td th:text="${entry.product.name}">Product</td>
+                        <td th:text="${entry.changeType}">SALE</td>
+                        <td th:text="${entry.quantityChanged}">0</td>
+                        <td th:text="${entry.quantityAfterChange}">0</td>
+                        <td th:text="${entry.referenceNote}">Reference</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </section>
+        </div>
+    </main>
+</div>
+</body>
+</html>

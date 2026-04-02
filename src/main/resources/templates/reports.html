@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reports</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div class="layout">
+    <div class="sidebar">
+        <h2>Superstore IMS</h2>
+        <a th:href="@{/dashboard}">Dashboard</a>
+        <a th:href="@{/products}">Products</a>
+        <a th:href="@{/suppliers}">Suppliers</a>
+        <a th:href="@{/sales}">Sales</a>
+        <a th:href="@{/purchases}">Purchases</a>
+        <a class="active" th:href="@{/reports}">Reports</a>
+    </div>
+    <main class="content">
+        <h1>Reports & Analytics</h1>
+        <div class="card-grid">
+            <div class="card"><h3>Daily Sales</h3><p th:text="${reportSummary.dailySales}">0</p></div>
+            <div class="card"><h3>Weekly Sales</h3><p th:text="${reportSummary.weeklySales}">0</p></div>
+            <div class="card"><h3>Monthly Sales</h3><p th:text="${reportSummary.monthlySales}">0</p></div>
+            <div class="card"><h3>Inventory Value</h3><p th:text="${reportSummary.inventoryValue}">0</p></div>
+            <div class="card"><h3>Projected Revenue</h3><p th:text="${reportSummary.projectedRevenue}">0</p></div>
+            <div class="card"><h3>Projected Margin</h3><p th:text="${reportSummary.projectedMargin}">0</p></div>
+            <div class="card"><h3>Total Transactions</h3><p th:text="${reportSummary.totalTransactions}">0</p></div>
+        </div>
+        <section class="panel">
+            <div class="toolbar">
+                <a class="button-link" th:href="@{/api/reports/inventory/export}">Export Inventory CSV</a>
+            </div>
+            <h3>Inventory Status</h3>
+            <table class="table">
+                <thead><tr><th>SKU</th><th>Name</th><th>Aisle</th><th>Cost</th><th>Price</th><th>Quantity</th><th>Supplier</th></tr></thead>
+                <tbody>
+                <tr th:each="product : ${inventoryStatus}">
+                    <td th:text="${product.sku}">SKU</td>
+                    <td th:text="${product.name}">Name</td>
+                    <td th:text="${product.aisle}">A1</td>
+                    <td th:text="${product.costPrice}">0</td>
+                    <td th:text="${product.price}">0</td>
+                    <td th:text="${product.quantity}">0</td>
+                    <td th:text="${product.supplier.name}">Supplier</td>
+                </tr>
+                </tbody>
+            </table>
+        </section>
+        <section class="panel">
+            <h3>Low Stock Product Names</h3>
+            <p th:text="${#strings.listJoin(reportSummary.lowStockProducts, ', ')}">None</p>
+        </section>
+    </main>
+</div>
+</body>
+</html>

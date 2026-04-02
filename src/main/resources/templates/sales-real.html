@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Front Desk POS</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div class="layout">
+    <div class="sidebar">
+        <h2>Superstore IMS</h2>
+        <a th:href="@{/dashboard}">Dashboard</a>
+        <a th:href="@{/products}">Products</a>
+        <a th:href="@{/suppliers}">Suppliers</a>
+        <a class="active" th:href="@{/sales}">Front Desk POS</a>
+        <a th:href="@{/purchases}">Purchases</a>
+        <a th:href="@{/reports}">Reports</a>
+    </div>
+    <main class="content">
+        <h1>Front Desk POS</h1>
+        <p class="muted">Barcode-first checkout, shopper lookup, suspended carts, refunds, weighted items, and shift visibility from one cashier screen.</p>
+        <div class="alert" th:if="${successMessage}" th:text="${successMessage}">Saved</div>
+
+        <div class="checkout-grid pos-layout">
+            <section class="panel">
+                <h3>Lane Checkout</h3>
+                <form id="checkoutForm" method="post" th:action="@{/sales}">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                    <input type="hidden" name="checkoutPayload" id="checkoutPayload">
+                    <div class="panel panel-soft">
+                        <div class="toolbar toolbar-between">
+                            <div>
+                                <h3 class="section-title">Barcode-First Entry</h3>
+                                <p class="muted">Scan a UPC/EAN code or type a SKU and press Enter.</p>
+                            </div>
+                            <span class="pill mono" id="scannerResult">Scanner idle</span>
+                        </div>
+                        <div class="scan-row">
+                            <div class="form-group">
+                                <label>Barcode / SKU</label>
+                                <input id="barcodeInput" type="text" autocomplete="off" placeholder="Scan or enter code">
+                            </div>
+                            <div class="form-group">
+                                <label>Qty / Weight</label>
+                                <input id="barcodeQuantity" type="number" step="0.001" min="0.001" value="1.000">
+                            </div>
+                            <div class="form-group">
+                                <label>&nbsp;</label>
+                                <button type="button" id="scanAddBtn">Add by Scan</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="panel panel-soft" style="margin-top: 18px;">
+                        <div class="toolbar toolbar-between">
+                            <div>
+                                <h3 class="section-title">Shopper Profile</h3>
+                                <p class="muted">Attach a shopper profile for quicker service and loyalty visibility.</p>
+                            </div>
+                            <span class="pill" id="selectedCustomerBadge">Walk-in Customer</span>
+                        </div>
+                        <div class="scan-row">
+                            <div class="form-group">
+                                <label>Customer Search</label>
+                                <input id="customerSearch" type="text" placeholder="Search by name or phone">
+                            </div>
+                            <div class="form-group"><label>Customer Name</label><input id="customerName" type="text" placeholder="Walk-in Customer"></div>
+                            <div class="form-group"><label>Cashier Name</label><input id="cashierName" type="text" th:value="${defaultCashier}"></div>
+                        </div>
+                        <div id="customerResults" class="selection-list"></div>
+                        <div id="selectedCustomerCard" class="detail-card" hidden></div>
+                    </div>
+
+                    <div class="panel panel-soft" style="margin-top: 18px;">
+                        <div class="toolbar toolbar-between">
+                            <div>
+                                <h3 class="section-title">Scale Capture</h3>
+                                <p class="muted">Connect a serial scale when available, or keep using manual weight entry.</p>
+                            </div>
+                            <span class="pill" id="scaleStatus">Manual Mode</span>
+                        </div>
+                        <div class="toolbar">
+                            <button type="button" id="connectScaleBtn">Connect Weight Scale</button>
+                            <button type="button" class="secondary" id="applyScaleBtn">Use Current Scale Weight</button>
+                            <span class="mono muted" id="scaleReadingText">No device reading yet</span>
+                        </div>
+                    </div>
+
+                    <div class="panel panel-soft" style="margin-top: 18px;">
+                        <h3 class="section-title">Basket Builder</h3>
+                        <div class="checkout-row basket-builder-row">
+                            <div class="form-group">
+                                <label>Product</label>
+                                <select id="productSelect">
+                                    <option value="">Select product</option>
+                                    <option th:each="product : ${products}"
+                                            th:value="${product.id}"
+                                            th:attr="data-name=${product.name},data-price=${product.price},data-unit=${product.unit},data-qty=${product.quantity},data-barcode=${product.barcode},data-sku=${product.sku},data-brand=${product.brand},data-aisle=${product.aisle}"
+                                            th:text="${product.name + ' | ' + product.unit + ' | On hand: ' + product.quantity}">
+                                    </option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Qty</label>
+                                <input id="itemQuantity" type="number" step="0.001" min="0.001" value="1.000">
+                            </div>
+                            <div class="form-group">
+                                <label>Measure</label>
+                                <select id="measurementSource">
+                                    <option value="MANUAL">Manual</option>
+                                    <option value="DEVICE_SCALE">Device Scale</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Weighted</label>
+                                <select id="weighedItem">
+                                    <option value="false">No</option>
+                                    <option value="true">Yes</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <button type="button" id="addItemBtn">Add Item</button>
+                            </div>
+                        </div>
+
+                        <div class="checkout-cart" style="margin-top: 18px;">
+                            <table class="table table-compact" id="cartTable">
+                                <thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Total</th><th></th></tr></thead>
+                                <tbody id="cartBody">
+                                <tr><td colspan="5" class="muted">No items added yet.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="panel panel-soft" style="margin-top: 18px;">
+                        <h3 class="section-title">Invoice & Payment</h3>
+                        <div class="form-grid">
+                            <div class="form-group"><label>Payment Option</label>
+                                <select id="paymentMethod">
+                                    <option th:each="method : ${paymentMethods}" th:value="${method}" th:text="${method}"></option>
+                                </select>
+                            </div>
+                            <div class="form-group"><label>POS Terminal</label><input id="terminalLabel" type="text" value="Lane 01 POS"></div>
+                            <div class="form-group"><label>Payment Reference</label><input id="paymentReference" type="text" placeholder="Optional auth or transaction ref"></div>
+                            <div class="form-group"><label>Print Receipt</label>
+                                <select name="printReceipt">
+                                    <option value="true">Yes</option>
+                                    <option value="false">No</option>
+                                </select>
+                            </div>
+                            <div class="form-group"><label>Discount</label><input id="discountAmount" type="number" step="0.01" min="0" value="0.00"></div>
+                            <div class="form-group"><label>Tax</label><input id="taxAmount" type="number" step="0.01" min="0" value="0.00"></div>
+                            <div class="form-group"><label>Amount Tendered</label><input id="amountTendered" type="number" step="0.01" min="0" value="0.00"></div>
+                            <div class="form-group"><label>Checkout Notes</label><input id="notes" type="text" placeholder="Optional note"></div>
+                        </div>
+                        <div class="totals" style="margin-top: 16px;">
+                            <div class="total-line"><span>Subtotal</span><strong id="subtotalText">0.00</strong></div>
+                            <div class="total-line"><span>Tax</span><strong id="taxText">0.00</strong></div>
+                            <div class="total-line"><span>Discount</span><strong id="discountText">0.00</strong></div>
+                            <div class="total-line grand"><span>Grand Total</span><strong id="grandTotalText">0.00</strong></div>
+                            <div class="total-line"><span>Change Due</span><strong id="changeDueText">0.00</strong></div>
+                        </div>
+                        <div class="toolbar" style="margin-top: 18px;">
+                            <button type="submit">Complete Checkout</button>
+                            <button type="button" class="secondary" id="simulateCardBtn">Simulate Card Approval</button>
+                            <button type="button" class="secondary" id="suspendCartBtn">Suspend Cart</button>
+                            <button type="button" class="danger" id="clearCartBtn">Clear Cart</button>
+                        </div>
+                    </div>
+                </form>
+            </section>
+
+            <section class="panel">
+                <div class="stacked-panels">
+                    <section class="panel panel-soft">
+                        <div class="toolbar toolbar-between">
+                            <div>
+                                <h3 class="section-title">Cashier Shift Snapshot</h3>
+                                <p class="muted">Live totals for the active cashier for today’s shift.</p>
+                            </div>
+                            <button type="button" class="secondary" id="refreshShiftBtn">Refresh</button>
+                        </div>
+                        <div id="shiftSummary" class="inventory-grid"></div>
+                        <div class="pill-row" id="shiftSuspendedBadges"></div>
+                    </section>
+
+                    <section class="panel panel-soft">
+                        <div class="toolbar toolbar-between">
+                            <div>
+                                <h3 class="section-title">Suspended Carts</h3>
+                                <p class="muted">Park a basket and resume it later from any active lane.</p>
+                            </div>
+                            <button type="button" class="secondary" id="refreshSuspendedBtn">Refresh</button>
+                        </div>
+                        <div id="suspendedCartList" class="selection-list"><div class="muted">No active suspended carts.</div></div>
+                    </section>
+
+                    <section class="panel panel-soft">
+                        <div class="toolbar toolbar-between">
+                            <div>
+                                <h3 class="section-title">Returns & Refunds</h3>
+                                <p class="muted">Load a recent invoice, choose return quantities, and issue the refund.</p>
+                            </div>
+                            <span class="pill" id="returnStatus">No invoice selected</span>
+                        </div>
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label>Original Invoice</label>
+                                <select id="returnSaleSelect"><option value="">Select invoice</option></select>
+                            </div>
+                            <div class="form-group">
+                                <label>Refund Method</label>
+                                <select id="refundMethod">
+                                    <option th:each="method : ${paymentMethods}" th:value="${method}" th:text="${method}"></option>
+                                </select>
+                            </div>
+                            <div class="form-group"><label>Reason</label><input id="returnReason" type="text" placeholder="Damaged item, customer changed mind, etc."></div>
+                        </div>
+                        <div id="returnItemsPanel" class="selection-list"><div class="muted">Pick an invoice to prepare a refund.</div></div>
+                        <div class="toolbar" style="margin-top: 14px;">
+                            <button type="button" id="processReturnBtn">Process Refund</button>
+                            <button type="button" class="secondary" id="refreshReturnsBtn">Refresh Returns</button>
+                        </div>
+                        <div id="recentReturns" class="selection-list" style="margin-top: 14px;"></div>
+                    </section>
+
+                    <section class="panel panel-soft">
+                        <div class="toolbar toolbar-between">
+                            <div>
+                                <h3 class="section-title">Recent Invoices</h3>
+                                <p class="muted">Use recent receipts for lookups, reprints, and refund selection.</p>
+                            </div>
+                            <button type="button" class="secondary" id="refreshSalesBtn">Refresh</button>
+                        </div>
+                        <div id="recentInvoicesPanel" class="selection-list"><div class="muted">Loading invoices...</div></div>
+                    </section>
+                </div>
+            </section>
+        </div>
+    </main>
+</div>
+
+<script th:inline="javascript">
+    const cart = [];
+    let scaleConnected = false;
+    let lastScaleWeight = null;
+    let currentCustomer = null;
+    let customerResultsCache = [];
+    let salesCache = [];
+    let suspendedCartsCache = [];
+
+    const defaultCashier = /*[[${defaultCashier}]]*/ 'Lane 01';
+    const csrfToken = document.querySelector('input[name="_csrf"]').value;
+    const productSelect = document.getElementById('productSelect');
+    const itemQuantity = document.getElementById('itemQuantity');
+    const measurementSource = document.getElementById('measurementSource');
+    const weighedItem = document.getElementById('weighedItem');
+    const cartBody = document.getElementById('cartBody');
+    const discountAmount = document.getElementById('discountAmount');
+    const taxAmount = document.getElementById('taxAmount');
+    const amountTendered = document.getElementById('amountTendered');
+    const paymentMethod = document.getElementById('paymentMethod');
+    const customerNameInput = document.getElementById('customerName');
+    const cashierNameInput = document.getElementById('cashierName');
+    const barcodeInput = document.getElementById('barcodeInput');
+    const barcodeQuantity = document.getElementById('barcodeQuantity');
+    const scannerResult = document.getElementById('scannerResult');
+
+    const productOptions = Array.from(productSelect.options)
+        .filter(option => option.value)
+        .map(option => ({
+            id: Number(option.value),
+            name: option.dataset.name,
+            price: Number(option.dataset.price),
+            unit: option.dataset.unit,
+            stock: Number(option.dataset.qty),
+            barcode: option.dataset.barcode || '',
+            sku: option.dataset.sku || '',
+            brand: option.dataset.brand || '',
+            aisle: option.dataset.aisle || ''
+        }));
+
+    function money(value) {
+        return Number(value || 0).toFixed(2);
+    }
+
+    function quantityText(value) {
+        return Number(value || 0).toFixed(3);
+    }
+
+    function inferWeighted(unit) {
+        return ['kg', 'lb'].includes(String(unit || '').toLowerCase());
+    }
+
+    function getSelectedProduct() {
+        const option = productSelect.options[productSelect.selectedIndex];
+        return option && option.value ? productOptions.find(product => product.id === Number(option.value)) : null;
+    }
+
+    function updateSelectedCustomerCard() {
+        const badge = document.getElementById('selectedCustomerBadge');
+        const card = document.getElementById('selectedCustomerCard');
+        if (!currentCustomer) {
+            badge.textContent = customerNameInput.value || 'Walk-in Customer';
+            card.hidden = true;
+            card.innerHTML = '';
+            return;
+        }
+        badge.textContent = `${currentCustomer.name} (${currentCustomer.customerCode})`;
+        card.hidden = false;
+        card.innerHTML = `<strong>${currentCustomer.name}</strong><div class="muted">Phone: ${currentCustomer.phone || 'Not provided'} | Email: ${currentCustomer.email || 'Not provided'}</div><div class="pill-row"><span class="pill mono">${currentCustomer.customerCode}</span><span class="pill">Loyalty: ${currentCustomer.loyaltyPoints || 0} pts</span></div>`;
+    }
+
+    function recalcTotals() {
+        const subtotal = cart.reduce((sum, item) => sum + item.lineTotal, 0);
+        const tax = Number(taxAmount.value || 0);
+        const discount = Number(discountAmount.value || 0);
+        const total = subtotal + tax - discount;
+        const tendered = Number(amountTendered.value || 0);
+        const changeDue = paymentMethod.value === 'CASH' ? Math.max(0, tendered - total) : 0;
+        document.getElementById('subtotalText').textContent = money(subtotal);
+        document.getElementById('taxText').textContent = money(tax);
+        document.getElementById('discountText').textContent = money(discount);
+        document.getElementById('grandTotalText').textContent = money(total);
+        document.getElementById('changeDueText').textContent = money(changeDue);
+        return { subtotal, tax, discount, total, tendered, changeDue };
+    }
+
+    function renderCart() {
+        if (!cart.length) {
+            cartBody.innerHTML = '<tr><td colspan="5" class="muted">No items added yet.</td></tr>';
+            recalcTotals();
+            return;
+        }
+        cartBody.innerHTML = cart.map((item, index) => `
+            <tr>
+                <td><strong>${item.name}</strong><div class="muted">${item.brand || 'Store item'} | Aisle ${item.aisle || '--'} | ${item.measurementSource}</div></td>
+                <td>${quantityText(item.quantity)} ${item.unit}</td>
+                <td>${money(item.price)}</td>
+                <td>${money(item.lineTotal)}</td>
+                <td><button type="button" class="danger" onclick="removeCartItem(${index})">Remove</button></td>
+            </tr>
+        `).join('');
+        recalcTotals();
+    }
+
+    function buildPayload() {
+        const totals = recalcTotals();
+        return {
+            customerName: customerNameInput.value,
+            cashierName: cashierNameInput.value || defaultCashier,
+            discountAmount: money(totals.discount),
+            taxAmount: money(totals.tax),
+            amountTendered: money(totals.tendered),
+            paymentMethod: paymentMethod.value,
+            terminalLabel: document.getElementById('terminalLabel').value,
+            paymentReference: document.getElementById('paymentReference').value,
+            scaleConnected,
+            scaleMode: scaleConnected ? 'DEVICE_SCALE' : 'MANUAL',
+            notes: document.getElementById('notes').value,
+            items: cart.map(item => ({
+                productId: item.productId,
+                quantity: quantityText(item.quantity),
+                weighedItem: item.weighedItem,
+                measurementSource: item.measurementSource
+            }))
+        };
+    }
+
+    function resetCart(clearCustomer) {
+        cart.length = 0;
+        productSelect.value = '';
+        itemQuantity.value = '1.000';
+        barcodeInput.value = '';
+        barcodeQuantity.value = '1.000';
+        measurementSource.value = 'MANUAL';
+        weighedItem.value = 'false';
+        discountAmount.value = '0.00';
+        taxAmount.value = '0.00';
+        amountTendered.value = '0.00';
+        document.getElementById('paymentReference').value = '';
+        document.getElementById('notes').value = '';
+        scannerResult.textContent = 'Scanner idle';
+        if (clearCustomer) {
+            currentCustomer = null;
+            customerNameInput.value = '';
+            document.getElementById('customerSearch').value = '';
+            document.getElementById('customerResults').innerHTML = '';
+        }
+        updateSelectedCustomerCard();
+        renderCart();
+    }
+
+    function addProductToCart(product, quantity, source) {
+        const amount = Number(quantity);
+        if (!product || !amount || amount <= 0) {
+            alert('Choose a valid product and quantity.');
+            return;
+        }
+        cart.push({
+            productId: product.id,
+            name: product.name,
+            brand: product.brand,
+            aisle: product.aisle,
+            unit: product.unit,
+            quantity: amount,
+            price: product.price,
+            weighedItem: source === 'DEVICE_SCALE' || inferWeighted(product.unit) || weighedItem.value === 'true',
+            measurementSource: source,
+            lineTotal: Number((product.price * amount).toFixed(2))
+        });
+        scannerResult.textContent = `${product.name} added`;
+        renderCart();
+    }
+
+    function renderInvoices() {
+        const panel = document.getElementById('recentInvoicesPanel');
+        const select = document.getElementById('returnSaleSelect');
+        if (!salesCache.length) {
+            panel.innerHTML = '<div class="muted">No invoices yet.</div>';
+            select.innerHTML = '<option value="">Select invoice</option>';
+            return;
+        }
+        panel.innerHTML = salesCache.slice(0, 10).map(sale => `<div class="selection-item"><div><strong class="mono">${sale.invoiceNumber}</strong><div class="muted">${sale.customerName || 'Walk-in'} | ${sale.paymentMethod} | ${money(sale.totalAmount)}</div></div><div class="toolbar"><button type="button" class="secondary" onclick="selectReturnSale(${sale.id})">Refund</button><a class="button-link secondary" href="/sales/${sale.id}/receipt" target="_blank" rel="noopener">Receipt</a></div></div>`).join('');
+        select.innerHTML = '<option value="">Select invoice</option>' + salesCache.slice(0, 15).map(sale => `<option value="${sale.id}">${sale.invoiceNumber} | ${sale.customerName || 'Walk-in'} | ${money(sale.totalAmount)}</option>`).join('');
+    }
+
+    function renderReturnItems() {
+        const selectedId = Number(document.getElementById('returnSaleSelect').value || 0);
+        const panel = document.getElementById('returnItemsPanel');
+        const status = document.getElementById('returnStatus');
+        const sale = salesCache.find(item => item.id === selectedId);
+        if (!sale) {
+            panel.innerHTML = '<div class="muted">Pick an invoice to prepare a refund.</div>';
+            status.textContent = 'No invoice selected';
+            return;
+        }
+        status.textContent = `${sale.invoiceNumber} loaded`;
+        panel.innerHTML = sale.items.map(item => `<div class="selection-item selection-item-column"><div><strong>${item.productName}</strong><div class="muted">Sold: ${quantityText(item.quantity)} | Line total: ${money(item.lineTotal)}</div></div><div class="scan-row compact-row"><div class="form-group"><label>Return Qty</label><input type="number" class="return-qty" data-sale-item-id="${item.saleItemId}" step="0.001" min="0.000" max="${item.quantity}" value="0.000"></div></div></div>`).join('');
+    }
+
+    function renderSuspendedCarts() {
+        const panel = document.getElementById('suspendedCartList');
+        panel.innerHTML = suspendedCartsCache.length
+            ? suspendedCartsCache.map(item => `<div class="selection-item"><div><strong class="mono">${item.cartCode}</strong><div class="muted">${item.customerName || 'Walk-in'} | ${item.cashierName || 'Unknown cashier'} | ${money(item.estimatedTotal)}</div></div><button type="button" class="secondary" onclick="resumeCart(${item.id})">Resume</button></div>`).join('')
+            : '<div class="muted">No active suspended carts.</div>';
+    }
+
+    function renderReturns(items) {
+        const panel = document.getElementById('recentReturns');
+        panel.innerHTML = items.length
+            ? items.slice(0, 6).map(item => `<div class="selection-item"><div><strong class="mono">${item.originalInvoiceNumber}</strong><div class="muted">${item.customerName || 'Walk-in'} | ${item.refundMethod} | ${money(item.refundTotal)}</div></div><span class="pill">${item.items.length} item(s)</span></div>`).join('')
+            : '<div class="muted">No refunds processed yet.</div>';
+    }
+
+    function renderShiftSummary(summary) {
+        document.getElementById('shiftSummary').innerHTML = `<div class="mini-stat"><span>Completed Sales</span><strong>${summary.completedSales}</strong></div><div class="mini-stat"><span>Refunds</span><strong>${summary.refundTransactions}</strong></div><div class="mini-stat"><span>Gross</span><strong>${money(summary.grossSales)}</strong></div><div class="mini-stat"><span>Net</span><strong>${money(summary.netSales)}</strong></div>`;
+        document.getElementById('shiftSuspendedBadges').innerHTML = summary.suspendedCartCodes.length
+            ? summary.suspendedCartCodes.map(code => `<span class="pill mono">${code}</span>`).join('')
+            : '<span class="muted">No suspended carts for this cashier.</span>';
+    }
+
+    async function fetchJson(url, options) {
+        const response = await fetch(url, options);
+        if (!response.ok) {
+            throw new Error(await response.text() || `Request failed (${response.status})`);
+        }
+        return response.json();
+    }
+
+    async function loadSales() {
+        salesCache = await fetchJson('/api/sales');
+        renderInvoices();
+        renderReturnItems();
+    }
+
+    async function loadSuspendedCarts() {
+        suspendedCartsCache = await fetchJson('/api/suspended-carts');
+        renderSuspendedCarts();
+    }
+
+    async function loadReturns() {
+        renderReturns(await fetchJson('/api/returns'));
+    }
+
+    async function loadShiftSummary() {
+        const cashier = encodeURIComponent(cashierNameInput.value || defaultCashier);
+        renderShiftSummary(await fetchJson(`/api/shifts/summary?cashier=${cashier}`));
+    }
+
+    async function searchCustomers() {
+        const query = document.getElementById('customerSearch').value.trim();
+        customerResultsCache = await fetchJson(`/api/customers?q=${encodeURIComponent(query)}`);
+        document.getElementById('customerResults').innerHTML = customerResultsCache.length
+            ? customerResultsCache.map((customer, index) => `<button type="button" class="selection-item selection-button" onclick="selectCustomer(${index})"><span><strong>${customer.name}</strong><span class="muted"> | ${customer.phone || 'No phone'} | ${customer.customerCode}</span></span><span class="pill">${customer.loyaltyPoints || 0} pts</span></button>`).join('')
+            : '<div class="muted">No matching shoppers found.</div>';
+    }
+
+    window.selectCustomer = function(index) {
+        const customer = customerResultsCache[index];
+        currentCustomer = customer;
+        customerNameInput.value = customer.name;
+        updateSelectedCustomerCard();
+    };
+
+    window.removeCartItem = function(index) {
+        cart.splice(index, 1);
+        renderCart();
+    };
+
+    window.selectReturnSale = function(saleId) {
+        document.getElementById('returnSaleSelect').value = saleId;
+        renderReturnItems();
+    };
+
+    window.resumeCart = async function(cartId) {
+        try {
+            const cartResponse = await fetchJson(`/api/suspended-carts/${cartId}/resume`, { method: 'POST', headers: { 'X-CSRF-TOKEN': csrfToken } });
+            const payload = JSON.parse(cartResponse.payloadJson);
+            resetCart(false);
+            customerNameInput.value = payload.customerName || '';
+            cashierNameInput.value = payload.cashierName || defaultCashier;
+            discountAmount.value = payload.discountAmount || '0.00';
+            taxAmount.value = payload.taxAmount || '0.00';
+            amountTendered.value = payload.amountTendered || '0.00';
+            paymentMethod.value = payload.paymentMethod || 'TAP_TO_CARD';
+            document.getElementById('terminalLabel').value = payload.terminalLabel || 'Lane 01 POS';
+            document.getElementById('paymentReference').value = payload.paymentReference || '';
+            document.getElementById('notes').value = payload.notes || '';
+            scaleConnected = Boolean(payload.scaleConnected);
+            document.getElementById('scaleStatus').textContent = payload.scaleMode || 'MANUAL';
+            (payload.items || []).forEach(item => {
+                const product = productOptions.find(option => option.id === Number(item.productId));
+                if (product) addProductToCart(product, item.quantity, item.measurementSource || 'MANUAL');
+            });
+            await loadSuspendedCarts();
+            await loadShiftSummary();
+            alert(`Resumed ${cartResponse.cartCode}`);
+        } catch (error) {
+            alert(`Unable to resume suspended cart: ${error.message}`);
+        }
+    };
+
+    async function addByScan() {
+        const code = barcodeInput.value.trim();
+        if (!code) {
+            alert('Enter or scan a barcode / SKU first.');
+            return;
+        }
+        const localMatch = productOptions.find(product => product.barcode === code || product.sku.toLowerCase() === code.toLowerCase());
+        if (localMatch) {
+            addProductToCart(localMatch, barcodeQuantity.value, inferWeighted(localMatch.unit) ? 'DEVICE_SCALE' : 'MANUAL');
+            barcodeInput.value = '';
+            barcodeQuantity.value = '1.000';
+            return;
+        }
+        try {
+            const product = await fetchJson(`/api/products/lookup?code=${encodeURIComponent(code)}`);
+            addProductToCart({ id: product.id, name: product.name, brand: product.brand, aisle: product.aisle, unit: product.unit, price: Number(product.price) }, barcodeQuantity.value, inferWeighted(product.unit) ? 'DEVICE_SCALE' : 'MANUAL');
+            barcodeInput.value = '';
+            barcodeQuantity.value = '1.000';
+        } catch (error) {
+            scannerResult.textContent = 'Code not found';
+            alert(`No product found for code ${code}.`);
+        }
+    }
+
+    async function suspendCurrentCart() {
+        if (!cart.length) {
+            alert('Add items before suspending a cart.');
+            return;
+        }
+        try {
+            const payload = buildPayload();
+            const totals = recalcTotals();
+            const response = await fetchJson('/api/suspended-carts', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                body: JSON.stringify({ customerName: payload.customerName, cashierName: payload.cashierName, payloadJson: JSON.stringify(payload), estimatedTotal: money(totals.total) })
+            });
+            resetCart(false);
+            await loadSuspendedCarts();
+            await loadShiftSummary();
+            alert(`Cart suspended as ${response.cartCode}`);
+        } catch (error) {
+            alert(`Unable to suspend cart: ${error.message}`);
+        }
+    }
+
+    async function processReturn() {
+        const saleId = Number(document.getElementById('returnSaleSelect').value || 0);
+        const items = Array.from(document.querySelectorAll('.return-qty'))
+            .map(input => ({ saleItemId: Number(input.dataset.saleItemId), quantityReturned: input.value }))
+            .filter(item => Number(item.quantityReturned) > 0);
+        if (!saleId) {
+            alert('Select an invoice first.');
+            return;
+        }
+        if (!items.length) {
+            alert('Enter at least one return quantity.');
+            return;
+        }
+        try {
+            await fetchJson('/api/returns', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                body: JSON.stringify({ originalSaleId: saleId, cashierName: cashierNameInput.value || defaultCashier, reason: document.getElementById('returnReason').value, refundMethod: document.getElementById('refundMethod').value, items })
+            });
+            document.getElementById('returnReason').value = '';
+            await Promise.all([loadReturns(), loadShiftSummary()]);
+            alert('Refund processed successfully.');
+        } catch (error) {
+            alert(`Unable to process refund: ${error.message}`);
+        }
+    }
+
+    async function connectScale() {
+        if (!('serial' in navigator)) {
+            document.getElementById('scaleStatus').textContent = 'Web Serial unavailable';
+            return;
+        }
+        try {
+            const port = await navigator.serial.requestPort();
+            await port.open({ baudRate: 9600 });
+            scaleConnected = true;
+            document.getElementById('scaleStatus').textContent = 'Scale Connected';
+            const decoder = new TextDecoderStream();
+            port.readable.pipeTo(decoder.writable);
+            const reader = decoder.readable.getReader();
+            while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                const match = value && value.match(/-?\d+(\.\d+)?/);
+                if (match) {
+                    lastScaleWeight = parseFloat(match[0]);
+                    document.getElementById('scaleReadingText').textContent = `${lastScaleWeight.toFixed(3)} captured`;
+                    document.getElementById('scaleStatus').textContent = `Scale Connected | ${lastScaleWeight.toFixed(3)}`;
+                }
+            }
+        } catch (error) {
+            document.getElementById('scaleStatus').textContent = 'Scale connection failed';
+        }
+    }
+
+    document.getElementById('addItemBtn').addEventListener('click', () => {
+        const product = getSelectedProduct();
+        if (!product) {
+            alert('Choose a product first.');
+            return;
+        }
+        addProductToCart(product, itemQuantity.value, measurementSource.value);
+    });
+    document.getElementById('scanAddBtn').addEventListener('click', addByScan);
+    barcodeInput.addEventListener('keydown', event => {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            addByScan();
+        }
+    });
+    document.getElementById('connectScaleBtn').addEventListener('click', connectScale);
+    document.getElementById('applyScaleBtn').addEventListener('click', () => {
+        if (lastScaleWeight == null) {
+            alert('No scale reading available yet.');
+            return;
+        }
+        itemQuantity.value = lastScaleWeight.toFixed(3);
+        barcodeQuantity.value = lastScaleWeight.toFixed(3);
+        measurementSource.value = 'DEVICE_SCALE';
+        weighedItem.value = 'true';
+    });
+    document.getElementById('simulateCardBtn').addEventListener('click', () => {
+        if (paymentMethod.value === 'CASH') {
+            alert('Cash does not need card approval.');
+            return;
+        }
+        const refPrefix = paymentMethod.value === 'TAP_TO_CARD' ? 'TAP' : 'POS';
+        document.getElementById('paymentReference').value = `${refPrefix}-${Date.now().toString().slice(-8)}`;
+        alert('Card transaction approved in simulated POS mode.');
+    });
+    document.getElementById('suspendCartBtn').addEventListener('click', suspendCurrentCart);
+    document.getElementById('clearCartBtn').addEventListener('click', () => resetCart(true));
+    document.getElementById('processReturnBtn').addEventListener('click', processReturn);
+    document.getElementById('refreshSalesBtn').addEventListener('click', loadSales);
+    document.getElementById('refreshSuspendedBtn').addEventListener('click', loadSuspendedCarts);
+    document.getElementById('refreshReturnsBtn').addEventListener('click', loadReturns);
+    document.getElementById('refreshShiftBtn').addEventListener('click', loadShiftSummary);
+    document.getElementById('returnSaleSelect').addEventListener('change', renderReturnItems);
+    document.getElementById('customerSearch').addEventListener('input', () => {
+        window.clearTimeout(window.customerSearchTimer);
+        window.customerSearchTimer = window.setTimeout(() => searchCustomers().catch(error => {
+            document.getElementById('customerResults').innerHTML = `<div class="muted">${error.message}</div>`;
+        }), 250);
+    });
+    customerNameInput.addEventListener('input', () => {
+        if (!currentCustomer || currentCustomer.name !== customerNameInput.value) {
+            currentCustomer = null;
+            updateSelectedCustomerCard();
+        }
+    });
+    cashierNameInput.addEventListener('change', loadShiftSummary);
+    discountAmount.addEventListener('input', recalcTotals);
+    taxAmount.addEventListener('input', recalcTotals);
+    amountTendered.addEventListener('input', recalcTotals);
+    paymentMethod.addEventListener('change', recalcTotals);
+    document.getElementById('checkoutForm').addEventListener('submit', event => {
+        if (!cart.length) {
+            event.preventDefault();
+            alert('Add at least one basket item before checkout.');
+            return;
+        }
+        document.getElementById('checkoutPayload').value = JSON.stringify(buildPayload());
+    });
+
+    renderCart();
+    updateSelectedCustomerCard();
+    Promise.allSettled([loadSales(), loadSuspendedCarts(), loadReturns(), loadShiftSummary()]);
+</script>
+</body>
+</html>

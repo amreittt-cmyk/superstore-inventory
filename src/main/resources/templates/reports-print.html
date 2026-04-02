@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Operations Report</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div class="receipt-page">
+    <div class="receipt-shell receipt-modern">
+        <div class="no-print toolbar">
+            <a class="button-link secondary" th:href="@{/reports}">Back to Reports</a>
+            <button type="button" onclick="window.print()">Export PDF</button>
+        </div>
+
+        <section class="receipt-hero">
+            <div>
+                <span class="receipt-eyebrow">Superstore Operations</span>
+                <h1>Executive Report</h1>
+                <p class="muted" th:text="${'Coverage: ' + reportStartDate + ' to ' + reportEndDate}">Coverage</p>
+            </div>
+            <div class="receipt-hero-meta">
+                <span class="receipt-status">BI READY</span>
+                <strong class="mono">OPS-REPORT</strong>
+                <span class="muted" th:text="${'Cash date ' + cashDrawerDate}">Cash date</span>
+            </div>
+        </section>
+
+        <section class="receipt-top-grid">
+            <article class="receipt-card"><span class="receipt-label">Daily Sales</span><strong th:text="${reportSummary.dailySales}">0</strong></article>
+            <article class="receipt-card"><span class="receipt-label">Monthly Sales</span><strong th:text="${reportSummary.monthlySales}">0</strong></article>
+            <article class="receipt-card"><span class="receipt-label">Expected Drawer</span><strong th:text="${cashDrawerSummary.expectedDrawerBalance}">0</strong></article>
+        </section>
+
+        <section class="receipt-main-grid">
+            <div class="receipt-items-card">
+                <div class="receipt-section-head">
+                    <h3>Payment Mix</h3>
+                    <span class="pill">Current reporting window</span>
+                </div>
+                <table class="table receipt-table">
+                    <thead><tr><th>Method</th><th>Transactions</th><th>Total</th></tr></thead>
+                    <tbody>
+                    <tr th:each="row : ${paymentBreakdown}">
+                        <td th:text="${row.paymentMethod}">CASH</td>
+                        <td th:text="${row.transactionCount}">0</td>
+                        <td th:text="${row.totalAmount}">0</td>
+                    </tr>
+                    </tbody>
+                </table>
+
+                <div class="receipt-section-head" style="margin-top: 18px;">
+                    <h3>Low Stock Highlights</h3>
+                    <span class="pill" th:text="${reportSummary.lowStockProducts.size() + ' items'}">0 items</span>
+                </div>
+                <p th:text="${#strings.listJoin(reportSummary.lowStockProducts, ', ')}">None</p>
+            </div>
+
+            <aside class="receipt-summary-card">
+                <div class="receipt-total-hero">
+                    <span>Expected Drawer Balance</span>
+                    <strong th:text="${cashDrawerSummary.expectedDrawerBalance}">0</strong>
+                </div>
+                <div class="totals receipt-totals">
+                    <div class="total-line"><span>Cash Sales</span><strong th:text="${cashDrawerSummary.cashSalesTotal}">0</strong></div>
+                    <div class="total-line"><span>Cash Tendered</span><strong th:text="${cashDrawerSummary.cashTendered}">0</strong></div>
+                    <div class="total-line"><span>Change Given</span><strong th:text="${cashDrawerSummary.changeGiven}">0</strong></div>
+                    <div class="total-line"><span>Cash Refunds</span><strong th:text="${cashDrawerSummary.cashRefundTotal}">0</strong></div>
+                    <div class="total-line grand"><span>Refund Total</span><strong th:text="${refundSummary.refundTotal}">0</strong></div>
+                </div>
+            </aside>
+        </section>
+
+        <section class="panel" style="margin-top: 18px;">
+            <h3>Inventory Status Snapshot</h3>
+            <table class="table receipt-table">
+                <thead><tr><th>SKU</th><th>Name</th><th>Aisle</th><th>Quantity</th><th>Supplier</th></tr></thead>
+                <tbody>
+                <tr th:each="product, stat : ${inventoryStatus}" th:if="${stat.index < 12}">
+                    <td th:text="${product.sku}">SKU</td>
+                    <td th:text="${product.name}">Name</td>
+                    <td th:text="${product.aisle}">A1</td>
+                    <td th:text="${product.quantity}">0</td>
+                    <td th:text="${product.supplier.name}">Supplier</td>
+                </tr>
+                </tbody>
+            </table>
+        </section>
+    </div>
+</div>
+<script th:if="${printMode}">
+    window.print();
+</script>
+</body>
+</html>

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Receipt</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div class="receipt-page">
+    <div class="receipt-shell receipt-modern">
+        <div class="no-print toolbar">
+            <a class="button-link secondary" th:href="@{/sales}">Back to Checkout</a>
+            <button type="button" onclick="window.print()">Print Bill</button>
+        </div>
+
+        <section class="receipt-hero">
+            <div>
+                <span class="receipt-eyebrow">Superstore Front Desk</span>
+                <h1>Sales Receipt</h1>
+                <p class="muted">Modern lane summary for customer payment, return lookup, and store audit history.</p>
+            </div>
+            <div class="receipt-hero-meta">
+                <span class="receipt-status" th:text="${sale.paymentStatus}">APPROVED</span>
+                <strong class="mono" th:text="${sale.invoiceNumber}">INV-0000</strong>
+                <span class="muted" th:text="${#temporals.format(sale.saleDate, 'MMM dd, yyyy hh:mm a')}">Apr 01, 2026 08:59 PM</span>
+            </div>
+        </section>
+
+        <section class="receipt-top-grid">
+            <article class="receipt-card">
+                <span class="receipt-label">Customer</span>
+                <strong th:text="${sale.customerName != null ? sale.customerName : 'Walk-in Customer'}">Walk-in Customer</strong>
+                <span class="muted">Served by <span th:text="${sale.cashierName}">Lane 01</span></span>
+            </article>
+            <article class="receipt-card">
+                <span class="receipt-label">Payment</span>
+                <strong th:text="${sale.paymentMethod}">CASH</strong>
+                <span class="muted">Reference <span class="mono" th:text="${sale.paymentReference}">REF</span></span>
+            </article>
+            <article class="receipt-card">
+                <span class="receipt-label">Terminal</span>
+                <strong th:text="${sale.terminalLabel}">Lane 01 POS</strong>
+                <span class="muted" th:text="${'Scale ' + sale.scaleMode}">Scale MANUAL</span>
+            </article>
+        </section>
+
+        <section class="receipt-main-grid">
+            <div class="receipt-items-card">
+                <div class="receipt-section-head">
+                    <h3>Purchased Items</h3>
+                    <span class="pill" th:text="${sale.items.size() + ' line(s)'}">1 line(s)</span>
+                </div>
+                <table class="table receipt-table">
+                    <thead><tr><th>Item</th><th>Qty / Weight</th><th>Unit Price</th><th>Capture</th><th>Line Total</th></tr></thead>
+                    <tbody>
+                    <tr th:each="item : ${sale.items}">
+                        <td>
+                            <strong th:text="${item.product.name}">Item</strong>
+                            <div class="muted" th:text="${item.product.brand != null ? item.product.brand + ' | Aisle ' + item.product.aisle : 'Store item'}">Brand | Aisle</div>
+                        </td>
+                        <td th:text="${item.quantity + ' ' + item.product.unit}">Qty</td>
+                        <td th:text="${#numbers.formatDecimal(item.price, 1, 2)}">0.00</td>
+                        <td><span class="pill" th:text="${item.measurementSource != null ? item.measurementSource : 'MANUAL'}">MANUAL</span></td>
+                        <td th:text="${#numbers.formatDecimal(item.lineTotal, 1, 2)}">0.00</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <aside class="receipt-summary-card">
+                <div class="receipt-total-hero">
+                    <span>Total Paid</span>
+                    <strong th:text="${#numbers.formatDecimal(sale.totalAmount, 1, 2)}">0.00</strong>
+                </div>
+
+                <div class="totals receipt-totals">
+                    <div class="total-line"><span>Subtotal</span><strong th:text="${#numbers.formatDecimal(sale.subtotalAmount, 1, 2)}">0.00</strong></div>
+                    <div class="total-line"><span>Tax</span><strong th:text="${#numbers.formatDecimal(sale.taxAmount, 1, 2)}">0.00</strong></div>
+                    <div class="total-line"><span>Discount</span><strong th:text="${#numbers.formatDecimal(sale.discountAmount, 1, 2)}">0.00</strong></div>
+                    <div class="total-line grand"><span>Grand Total</span><strong th:text="${#numbers.formatDecimal(sale.totalAmount, 1, 2)}">0.00</strong></div>
+                    <div class="total-line"><span>Amount Tendered</span><strong th:text="${#numbers.formatDecimal(sale.amountTendered, 1, 2)}">0.00</strong></div>
+                    <div class="total-line"><span>Change Due</span><strong th:text="${#numbers.formatDecimal(sale.changeDue, 1, 2)}">0.00</strong></div>
+                </div>
+
+                <div class="receipt-mini-grid">
+                    <div class="receipt-mini-card">
+                        <span class="receipt-label">Cashier</span>
+                        <strong th:text="${sale.cashierName}">Lane 01</strong>
+                    </div>
+                    <div class="receipt-mini-card">
+                        <span class="receipt-label">Status</span>
+                        <strong th:text="${sale.paymentStatus}">APPROVED</strong>
+                    </div>
+                </div>
+            </aside>
+        </section>
+
+        <section class="receipt-footer">
+            <div class="receipt-footer-note">
+                <strong>Store Notes</strong>
+                <p class="muted" th:if="${sale.notes}" th:text="${sale.notes}">No note captured.</p>
+                <p class="muted" th:unless="${sale.notes}">Thank you for shopping with Superstore. Keep this receipt for refunds, support, and reorder verification.</p>
+            </div>
+            <div class="receipt-footer-stamp">
+                <span class="receipt-label">Audit Trail</span>
+                <strong class="mono" th:text="${sale.paymentReference}">REF-123</strong>
+                <span class="muted" th:text="${#temporals.format(sale.saleDate, 'yyyy-MM-dd HH:mm:ss')}">2026-04-01 20:59:00</span>
+            </div>
+        </section>
+    </div>
+</div>
+<script th:if="${printMode}">
+    window.print();
+</script>
+</body>
+</html>
